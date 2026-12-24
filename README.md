@@ -1,148 +1,25 @@
-# API de Détection d'Émotions Faciales
+# API de classification d'expressions du visage
 
-[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange.svg)](https://www.tensorflow.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](https://www.postgresql.org/)
 [![CI](https://github.com/manalfarouq/Detection-d-Emotions-Faciales-/actions/workflows/ci.yml/badge.svg)](https://github.com/manalfarouq/Detection-d-Emotions-Faciales-/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB)](https://www.python.org/)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-4F5B6B)](LICENSE)
 
+**Classer des expressions sur des centaines de photos à la main est long. Cette API trouve le visage, classe son expression parmi sept et garde le résultat, jamais l'image.**
 
-Application d'IA en vision par ordinateur détectant les visages et prédisant les émotions via un modèle CNN (TensorFlow/Keras) et OpenCV. Intégrée à une API FastAPI connectée à PostgreSQL pour stocker et consulter les prédictions.
-
----
-
-## Table des Matières
-
-- [Contexte](#contexte)
-- [Fonctionnalités](#fonctionnalités)
-- [Architecture](#architecture)
-- [Technologies](#technologies)
-- [Installation](#installation)
-- [Endpoints](#endpoints)
-- [Performances](#performances)
-- [Tests](#tests)
-- [Limites et usage responsable](#limites-et-usage-responsable)
-
----
-
-## Contexte
-
-Ce projet permet d'analyser les émotions des utilisateurs à partir d'images faciales, utile pour :
-
-- Tests produits 
-- Applications interactives  
-- Analyse comportementale  
-
-**Objectifs principaux :**  
-
-- Détecter automatiquement les visages dans une image  
-- Prédire l'émotion parmi 7 classes : `angry`, `disgust`, `fear`, `happy`, `neutral`, `sad`, `surprise`  
-- Stocker les résultats dans la base de données  
-- Fournir une API performante et testée pour intégration rapide
-
----
-
-## Fonctionnalités
-
-- ✅ Détection de visages via **OpenCV + Haar Cascade**  
-- ✅ Prédiction des émotions avec un **modèle CNN Keras**  
-- ✅ Endpoints FastAPI pour **prédiction et historique**  
-- ✅ Tests et pile Docker vérifiés à chaque pull request via **GitHub Actions**  
-- ✅ **65,4 %** de bonnes réponses sur des images jamais vues ([détail](#métriques-globales))
-
----
-
-## Architecture
+Une expression du visage n'est pas une émotion ressentie : le modèle classe une apparence, et se trompe environ une fois sur trois.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/container-dark.svg">
-  <img src="docs/architecture/container-light.svg" alt="Le client envoie une image à l'API FastAPI. Haar Cascade trouve le plus grand visage, le CNN Keras reconnaît l'émotion, et la prédiction est enregistrée dans PostgreSQL, jamais l'image.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
+  <img src="docs/assets/workflow-light.svg" alt="Animation : l'image arrive, Haar Cascade trouve le plus grand visage, il est recadré en 48 par 48 pixels gris, le CNN classe l'expression et le résultat est enregistré sans l'image.">
 </picture>
 
-[Toutes les vues](docs/architecture/README.md) : conteneurs, entraînement et prédiction.
+## Vue d'ensemble
 
-```text
-Detection-d-Emotions-Faciales/
-├── app/
-│   ├── core/config.py     # variables d'environnement
-│   ├── database.py        # connexion PostgreSQL
-│   ├── main.py            # routes de l'API
-│   ├── models.py          # table des prédictions
-│   └── predict.py         # visage, puis émotion
-├── models/                # CNN entraîné et détecteur de visages
-├── notebooks/             # entraînement et essais
-├── tests/
-├── docs/adr/              # décisions techniques
-├── Dockerfile
-└── docker-compose.yml
-```
+- **Détecter** le plus grand visage avec OpenCV (Haar Cascade).
+- **Classer** l'expression avec un CNN Keras : `angry`, `disgust`, `fear`, `happy`, `neutral`, `sad` ou `surprise`.
+- **Garder** l'expression, la confiance et la date dans PostgreSQL.
 
-Les choix importants sont expliqués dans [docs/adr](docs/adr).
-
-## Technologies
-
-| Domaine | Technologie | Usage |
-|---------|-------------|-------|
-| Gestion de projet | Poetry | Dépendances et environnement virtuel |
-| API Web | FastAPI | Endpoints REST modernes et rapides |
-| Serveur ASGI | Uvicorn | Exécution de l'API |
-| Deep Learning | TensorFlow/Keras | Modèle CNN pour classification des émotions |
-| Détection de visages | OpenCV + Haar Cascade | Localisation des visages dans l'image |
-| Base de données | PostgreSQL + SQLAlchemy | Stockage des prédictions (jamais des images) |
-| Validation | Pydantic | Schémas et validation des données |
-| Tests | pytest | Tests du modèle et de l'API |
-| CI/CD | GitHub Actions | Tests et pile Docker à chaque pull request |
-
-
-## Installation
-
-### Dataset
-
-Vous pouvez télécharger le dataset utilisé depuis Kaggle :  
-[Emotion Detection FER Dataset](https://www.kaggle.com/datasets/ananthu017/emotion-detection-fer/data)
-
-
-### Avec Docker (recommandé)
-
-```bash
-git clone https://github.com/manalfarouq/Detection-d-Emotions-Faciales-.git
-cd Detection-d-Emotions-Faciales-
-cp .env.example .env          # puis changer PASSWORD
-docker compose up --build
-```
-
-L'API répond sur http://localhost:8000 et sa documentation interactive sur http://localhost:8000/docs.
-
-### Sans Docker
-
-Il faut Python 3.11 ou 3.12, [Poetry](https://python-poetry.org) et une base PostgreSQL. Les valeurs de `.env` doivent correspondre à cette base.
-
-```bash
-poetry install
-cp .env.example .env
-poetry run uvicorn app.main:app --reload
-```
-
-Les tables sont créées au démarrage. Pour ouvrir les notebooks : `poetry install --with notebooks`.
-
-### Variables d'environnement
-
-| Variable | Rôle |
-|----------|------|
-| `USER_DB`, `PASSWORD` | Compte PostgreSQL |
-| `HOST`, `PORT`, `DATABASE` | Adresse et nom de la base |
-| `MAX_UPLOAD_MB` | Taille maximale d'une image, 5 Mo par défaut |
-
----
-
-## Endpoints
-
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| `POST` | `/predict_emotion` | Envoyer une image, recevoir l'émotion |
-| `GET` | `/history?limit=50` | Dernières prédictions, 200 au maximum |
-| `GET` | `/health` | État de l'API et de la base |
-| `GET` | `/` | Message de bienvenue |
+## Démonstration
 
 ```bash
 curl -F "file=@photo.jpg" http://localhost:8000/predict_emotion
@@ -157,31 +34,44 @@ curl -F "file=@photo.jpg" http://localhost:8000/predict_emotion
 }
 ```
 
-| Code | Raison |
-|------|--------|
-| 400 | Fichier illisible, ou autre format que JPEG et PNG |
-| 404 | Aucun visage détecté |
-| 413 | Image trop lourde |
+| Méthode | Route | Description |
+|---|---|---|
+| `POST` | `/predict_emotion` | Envoyer une image JPEG ou PNG |
+| `GET` | `/history?limit=50` | Dernières prédictions, 200 au maximum |
+| `GET` | `/health` | État de l'API et de la base |
 
----
+Une image illisible donne une erreur 400, une image sans visage 404, une image trop lourde 413.
 
-## Performances
+## Architecture
 
-### **Métriques globales**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/container-dark.svg">
+  <img src="docs/architecture/container-light.svg" alt="Le client envoie une image à l'API FastAPI. Haar Cascade trouve le plus grand visage, le CNN Keras reconnaît l'émotion, et la prédiction est enregistrée dans PostgreSQL, jamais l'image.">
+</picture>
 
-| Métrique                                      | Valeur     |
-|-----------------------------------------------|------------|
-| Accuracy sur 2 535 images jamais vues         | **65,4 %** |
+[Toutes les vues](docs/architecture/README.md) : conteneurs, entraînement et prédiction.
 
-**Pourquoi pas 93,2 % ?** C'est le score affiché par le notebook d'entraînement, et celui que ce README donnait avant. Une relecture a montré que 82 % des images de validation étaient aussi dans l'entraînement : deux copies du même jeu de données avaient été réunies. La précision, le rappel et le F1-score publiés avec ce score ont été retirés pour la même raison.
+## Démarrage rapide
 
-**Limite :** il n'y a pas de jeu de test séparé, et ces 2 535 images ont servi à choisir le modèle. Le score de 65,4 % reste donc un peu optimiste.
+Il faut Docker.
 
-**Prochaine étape :** retirer les doublons, puis réentraîner avec un vrai jeu de test.
+```bash
+git clone https://github.com/manalfarouq/Detection-d-Emotions-Faciales-.git
+cd Detection-d-Emotions-Faciales-
+cp .env.example .env      # puis changer PASSWORD
+docker compose up --build
+```
 
----
+L'API et sa documentation interactive sont sur http://localhost:8000/docs. [Sans Docker, variables et notebooks](docs/utilisation.md).
 
-### **Temps de réponse**
+## Résultats
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/resultats-dark.svg">
+  <img src="docs/assets/resultats-light.svg" alt="65,4 % de bonnes réponses sur les images absentes de l'entraînement, 93,2 % quand les doublons sont comptés.">
+</picture>
+
+Le notebook affiche 93,2 % parce que 82 % de ses images de validation étaient aussi dans l'entraînement. Le score de 65,4 % reste un peu optimiste : ces images ont servi à choisir le modèle. [Fiche du modèle](docs/model-card.md) · [Fiche des données](docs/data-card.md)
 
 | Étape | Médiane | P95 |
 |-------|---------|-----|
@@ -189,35 +79,35 @@ curl -F "file=@photo.jpg" http://localhost:8000/predict_emotion
 | Prédiction du CNN | 13,8 ms | 14,8 ms |
 | Requête complète, avec PostgreSQL | 24,9 ms | 27,6 ms |
 
-Mesuré le 24 décembre 2026 sur 60 requêtes successives, avec une image JPEG de 640 × 480 et sur processeur seul (4 cœurs, 2,3 GHz), sans le réseau. Appeler le CNN directement au lieu de `model.predict()` a divisé son temps par trois (de 41,7 à 13,8 ms).
+Mesuré le 24 décembre 2026 sur 60 requêtes successives, avec une image JPEG de 640 × 480 et sur processeur seul (4 cœurs, 2,3 GHz), sans le réseau.
 
----
+## Décisions techniques
 
-## Tests
+| Décision | Pourquoi |
+|---|---|
+| [Publier 65,4 % et non 93,2 %](docs/adr/0001-score-mesure-sans-fuite.md) | Le premier score comptait des images déjà vues |
+| [Haar Cascade en production](docs/adr/0002-haar-cascade-en-production.md) | Moins de 1 Mo, sans dépendance de plus |
+
+## Tests et qualité
 
 ```bash
 poetry run pytest --cov=app
 poetry run ruff check app tests
 ```
 
-11 tests couvrent 93 % du code de l'API, avec le vrai modèle et une base SQLite. La détection du visage est simulée dans ces tests, pour ne stocker aucune photo de personne dans le dépôt. La CI lance aussi l'image Docker avec PostgreSQL.
-
----
+11 tests couvrent 93 % de l'API, avec le vrai modèle et une base SQLite. La détection du visage y est simulée, pour ne garder aucune photo de personne dans le dépôt. La CI lance aussi l'image Docker avec PostgreSQL.
 
 ## Limites et usage responsable
 
-- Le modèle se trompe environ une fois sur trois. Il ne doit servir à aucune décision concernant une personne.
-- Une expression du visage n'est pas une émotion ressentie : le modèle classe une apparence.
+- Ce modèle ne doit servir à aucune décision concernant une personne.
 - Les scores par âge, genre ou couleur de peau n'ont pas été mesurés.
-- L'API n'a pas d'authentification : `/history` est lisible par toute personne qui y accède. À protéger avant une mise en ligne.
-- L'image n'est jamais enregistrée. Seuls l'émotion, la confiance et la date le sont.
+- Un visage de profil ou masqué peut être manqué.
+- `/history` est lisible par toute personne qui accède à l'API. À protéger avant une mise en ligne.
 
----
+## Documentation
 
-## Contribuer
-
-Pour contribuer, voir [CONTRIBUTING.md](CONTRIBUTING.md). Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md).
+[Guide d'utilisation](docs/utilisation.md) · [Architecture](docs/architecture/README.md) · [Changements](CHANGELOG.md) · [Contribuer](CONTRIBUTING.md) · [Sécurité](SECURITY.md)
 
 ## Licence
 
-[MIT](LICENSE). Auteure : Manal Farouqi.
+[MIT](LICENSE), Manal Farouqi.

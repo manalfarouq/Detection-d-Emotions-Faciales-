@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 176" role="img" aria-label="65,4 % de bonnes réponses, et non 93,2 %"><style>text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#F0F3F8}.d{fill:#A9B4C4}</style>
+<text x="0" y="22" font-size="19" font-weight="600">65,4 % de bonnes réponses, et non 93,2 %</text><text class="d" x="0" y="45" font-size="15">Part des images de validation bien classées, sur 7 expressions</text>
+<text class="d" x="158" y="79" text-anchor="end" font-size="15">hors entraînement</text>
+<path d="M170 64h456.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-456.4z" fill="#60A5FA"/><text x="639.4" y="78" font-size="15" font-weight="600">65,4 %</text>
+<text class="d" x="158" y="119" text-anchor="end" font-size="15">avec les doublons</text>
+<path d="M170 104h652.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-652.1z" fill="#7C8798"/><text x="835.1" y="118" font-size="15" font-weight="400">93,2 %</text>
+<path d="M170 58V132" stroke="#3D4656"/>
+<text class="d" x="0" y="168" font-size="14">82 % des images de validation étaient aussi dans l&#x27;entraînement. Le score retenu porte sur les 2 535 autres.</text>
+</svg>
