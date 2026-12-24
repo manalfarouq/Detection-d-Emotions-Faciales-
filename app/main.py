@@ -1,78 +1,106 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends
+"""API de détection d'émotions faciales."""
+import logging
+import time
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
-import shutil, uuid, os, cv2
 
-from app.database import get_db, engine
+from app import predict
+from app.core.config import settings
+from app.database import engine, get_db
 from app.models import Base, Prediction
-from app.predict import predict_emotion, detect_faces
 
-# Créer les tables
-Base.metadata.create_all(bind=engine)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+logger = logging.getLogger("emotions")
 
-# Créer l'application
-app = FastAPI(title="Emotion Detection API")
+TYPES_AUTORISES = {"image/jpeg", "image/png"}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    predict.get_model()  # charger le modèle maintenant, pas pendant la première requête
+    yield
+
+
+app = FastAPI(title="Emotion Detection API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def journaliser(request: Request, call_next):
+    """Une ligne par requête : route, statut et durée. Jamais le contenu de l'image."""
+    debut = time.perf_counter()
+    reponse = await call_next(request)
+    duree = (time.perf_counter() - debut) * 1000
+    logger.info(
+        "method=%s path=%s status=%s duration_ms=%.0f",
+        request.method, request.url.path, reponse.status_code, duree,
+    )
+    return reponse
+
+
+def _afficher(prediction: Prediction) -> dict:
+    return {
+        "id": prediction.id,
+        "emotion": prediction.predicted_emotion,
+        "confidence": round(prediction.confidence, 2),
+        "date": prediction.created_at.strftime("%d/%m/%Y %H:%M:%S"),
+    }
+
 
 @app.get("/")
 def home():
     return {"message": "Bienvenue sur l'API de Détection d'Émotions Faciales!"}
 
 
+@app.get("/health")
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as erreur:
+        logger.error("base de données injoignable : %s", type(erreur).__name__)
+        raise HTTPException(status_code=503, detail="Base de données injoignable.") from erreur
+    return {"status": "ok"}
+
+
 @app.post("/predict_emotion")
-async def predict_emotion_endpoint(file: UploadFile = File(...), db: Session = Depends(get_db)):
-    ALLOWED_TYPES = ["image/jpeg", "image/png"]
-    if file.content_type not in ALLOWED_TYPES:
+def predict_emotion_endpoint(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if file.content_type not in TYPES_AUTORISES:
         raise HTTPException(status_code=400, detail=f"Type non autorisé: {file.content_type}")
 
-    file_ext = file.filename.split(".")[-1]
-    temp_filename = f"{uuid.uuid4()}.{file_ext}"
-
-    with open(temp_filename, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
-    file.file.close()
+    limite = settings.MAX_UPLOAD_MB * 1024 * 1024
+    contenu = file.file.read(limite + 1)
+    if len(contenu) > limite:
+        raise HTTPException(
+            status_code=413, detail=f"Image trop lourde : {settings.MAX_UPLOAD_MB} Mo maximum."
+        )
 
     try:
-        img = cv2.imread(temp_filename)
-        if img is None:
-            raise HTTPException(status_code=400, detail="Impossible de lire l'image.")
+        resultat = predict.predict_emotion(contenu)
+    except predict.ImageIllisible as erreur:
+        raise HTTPException(status_code=400, detail=str(erreur)) from erreur
+    except predict.AucunVisage as erreur:
+        raise HTTPException(status_code=404, detail=str(erreur)) from erreur
 
-        confidence, predicted_emotion = predict_emotion(temp_filename)
-        if confidence is None or predicted_emotion is None:
-            raise HTTPException(status_code=404, detail="Aucun visage détecté.")
+    prediction = Prediction(
+        predicted_emotion=resultat.emotion, confidence=resultat.confidence
+    )
+    db.add(prediction)
+    db.commit()
+    db.refresh(prediction)
+    return _afficher(prediction)
 
-        db_pred = Prediction(
-            predicted_emotion=predicted_emotion,
-            confidence=confidence
-        )
-        db.add(db_pred)
-        db.commit()
-        db.refresh(db_pred)
 
-        # Retourner seulement ce qu'on veut afficher
-        return {
-            "id": db_pred.id,
-            "emotion": db_pred.predicted_emotion,
-            "confidence": round(db_pred.confidence, 2),
-            "date": db_pred.created_at.strftime("%d/%m/%Y %H:%M:%S")  
-        }
-
-    finally:
-        if os.path.exists(temp_filename):
-            os.remove(temp_filename)
-    
 @app.get("/history")
-def get_history(db: Session = Depends(get_db)):
-    """
-    Récupère toutes les prédictions enregistrées dans la base de données
-    et les renvoie avec un affichage simple
-    """
-    predictions = db.query(Prediction).order_by(Prediction.created_at.desc()).all()
-    result = []
-    for p in predictions:
-        result.append({
-            "id": p.id,
-            "emotion": p.predicted_emotion,
-            "confidence": round(p.confidence, 2),  # arrondi à 2 décimales
-            "date": p.created_at.strftime("%d/%m/%Y %H:%M:%S")  # date lisible
-        })
-
-    return result          
+def get_history(limit: int = Query(50, ge=1, le=200), db: Session = Depends(get_db)):
+    """Dernières prédictions enregistrées, de la plus récente à la plus ancienne."""
+    predictions = (
+        db.query(Prediction)
+        .order_by(Prediction.created_at.desc(), Prediction.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_afficher(p) for p in predictions]

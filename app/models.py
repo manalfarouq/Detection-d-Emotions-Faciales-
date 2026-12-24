@@ -1,6 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, func
+from sqlalchemy import Column, DateTime, Float, Integer, String, func
 from sqlalchemy.orm import declarative_base
-
 
 # Création de la base pour les modèles
 Base = declarative_base()

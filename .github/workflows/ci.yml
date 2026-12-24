@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.14"
+      - run: pip install poetry==2.2.1
+      - run: poetry install --no-root
+      - run: poetry run ruff check app tests
+      - run: poetry run pytest --cov=app --cov-fail-under=85 -v
+
+  docker:
+    # Lance la vraie pile : image, PostgreSQL et modèle CNN
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up --build --wait --wait-timeout 240
+      - name: L'API répond et la base est joignable
+        run: curl --fail --silent http://localhost:8000/health
+      - if: failure()
+        run: docker compose logs

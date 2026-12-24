@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.venv
+notebooks
+tests
+docs
+__pycache__
+*.md
