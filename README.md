@@ -3,7 +3,8 @@
 [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange.svg)](https://www.tensorflow.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-blue.svg)](https://www.postgresql.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue.svg)](https://www.postgresql.org/)
+[![CI](https://github.com/manalfarouq/Detection-d-Emotions-Faciales-/actions/workflows/ci.yml/badge.svg)](https://github.com/manalfarouq/Detection-d-Emotions-Faciales-/actions/workflows/ci.yml)
 
 
 Application d'IA en vision par ordinateur détectant les visages et prédisant les émotions via un modèle CNN (TensorFlow/Keras) et OpenCV. Intégrée à une API FastAPI connectée à PostgreSQL pour stocker et consulter les prédictions.
@@ -12,27 +13,15 @@ Application d'IA en vision par ordinateur détectant les visages et prédisant l
 
 ## Table des Matières
 
-- [API de Détection d'Émotions Faciales](#api-de-détection-démotions-faciales)
-  - [Table des Matières](#table-des-matières)
-  - [Contexte](#contexte)
-  - [Fonctionnalités](#fonctionnalités)
-  - [Architecture](#architecture)
-  - [Technologies](#technologies)
-  - [Installation](#installation)
-    - [Dataset](#dataset)
-    - [Prérequis](#prérequis)
-    - [Étapes](#étapes)
-  - [Endpoints](#endpoints)
-  - [Documentation API  (Endpoints Disponibles)](#documentation-api--endpoints-disponibles)
-    - [GET / - Page d'Accueil](#get----page-daccueil)
-    - [POST /predict  - Prédire une Émotion](#post-predict----prédire-une-émotion)
-    - [GET /history - Historique des Prédictions](#get-history---historique-des-prédictions)
-  - [Performances](#performances)
-    - [**Métriques globales**](#métriques-globales)
-    - [**Temps de réponse**](#temps-de-réponse)
-    - [**Throughput**](#throughput)
-  - [Tests](#tests)
-    - [Résultats actuels](#résultats-actuels)
+- [Contexte](#contexte)
+- [Fonctionnalités](#fonctionnalités)
+- [Architecture](#architecture)
+- [Technologies](#technologies)
+- [Installation](#installation)
+- [Endpoints](#endpoints)
+- [Performances](#performances)
+- [Tests](#tests)
+- [Limites et usage responsable](#limites-et-usage-responsable)
 
 ---
 
@@ -58,41 +47,39 @@ Ce projet permet d'analyser les émotions des utilisateurs à partir d'images fa
 - ✅ Détection de visages via **OpenCV + Haar Cascade**  
 - ✅ Prédiction des émotions avec un **modèle CNN Keras**  
 - ✅ Endpoints FastAPI pour **prédiction et historique**  
-- ✅ Tests unitaires simples et automatisés via **GitHub Actions**  
+- ✅ Tests et pile Docker vérifiés à chaque pull request via **GitHub Actions**  
 - ✅ **65,4 %** de bonnes réponses sur des images jamais vues ([détail](#métriques-globales))
 
 ---
 
 ## Architecture
 
-```bash
-Detection-d-Emotions-Faciales/
-├── app/
-│   ├── core/
-│   │   └── config.py
-│   ├── main.py
-│   ├── database.py
-│   ├── models.py
-│   ├── predict.py
-│   ├── schemas.py
-│   └── __init__.py
-├── notebooks/
-│   ├── train_cnn.ipynb
-│   └── facial_detection_model.keras
-├── tests/
-│   ├── test_main.py
-│   ├── test_model_image.ipynb
-│   └── haarcascade_frontalface_default.xml
-├── .github/
-│   └── workflows/
-│       └── test.yml
-├── .env.example
-├── .gitignore
-├── pyproject.toml
-├── poetry.lock
-└── README.md
+```mermaid
+flowchart LR
+    C[Client] -->|image JPEG ou PNG| A[API FastAPI]
+    A --> H[Haar Cascade<br/>plus grand visage]
+    H -->|visage gris 48 × 48| M[CNN Keras<br/>7 émotions]
+    M -->|émotion et confiance| A
+    A <--> P[(PostgreSQL)]
 ```
 
+```text
+Detection-d-Emotions-Faciales/
+├── app/
+│   ├── core/config.py     # variables d'environnement
+│   ├── database.py        # connexion PostgreSQL
+│   ├── main.py            # routes de l'API
+│   ├── models.py          # table des prédictions
+│   └── predict.py         # visage, puis émotion
+├── models/                # CNN entraîné et détecteur de visages
+├── notebooks/             # entraînement et essais
+├── tests/
+├── docs/adr/              # décisions techniques
+├── Dockerfile
+└── docker-compose.yml
+```
+
+Les choix importants sont expliqués dans [docs/adr](docs/adr).
 
 ## Technologies
 
@@ -100,13 +87,13 @@ Detection-d-Emotions-Faciales/
 |---------|-------------|-------|
 | Gestion de projet | Poetry | Dépendances et environnement virtuel |
 | API Web | FastAPI | Endpoints REST modernes et rapides |
-| Serveur ASGI | Uvicorn | Exécution asynchrone de l'API |
+| Serveur ASGI | Uvicorn | Exécution de l'API |
 | Deep Learning | TensorFlow/Keras | Modèle CNN pour classification des émotions |
 | Détection de visages | OpenCV + Haar Cascade | Localisation des visages dans l'image |
-| Base de données | PostgreSQL + SQLAlchemy | Stockage des images et prédictions |
+| Base de données | PostgreSQL + SQLAlchemy | Stockage des prédictions (jamais des images) |
 | Validation | Pydantic | Schémas et validation des données |
-| Tests | pytest | Tests unitaires et d'intégration |
-| CI/CD | GitHub Actions | Automatisation des tests à chaque push |
+| Tests | pytest | Tests du modèle et de l'API |
+| CI/CD | GitHub Actions | Tests et pile Docker à chaque pull request |
 
 
 ## Installation
@@ -117,161 +104,66 @@ Vous pouvez télécharger le dataset utilisé depuis Kaggle :
 [Emotion Detection FER Dataset](https://www.kaggle.com/datasets/ananthu017/emotion-detection-fer/data)
 
 
-### Prérequis
-
-- Python ≥ 3.11  
-- PostgreSQL  
-- Poetry  
-
-### Étapes
-
-1. **Cloner le projet**
+### Avec Docker (recommandé)
 
 ```bash
 git clone https://github.com/manalfarouq/Detection-d-Emotions-Faciales-.git
-cd Detection-d-Emotions-Faciales
+cd Detection-d-Emotions-Faciales-
+cp .env.example .env          # puis changer PASSWORD
+docker compose up --build
+```
+
+L'API répond sur http://localhost:8000 et sa documentation interactive sur http://localhost:8000/docs.
+
+### Sans Docker
+
+Il faut Python 3.11 ou 3.12, [Poetry](https://python-poetry.org) et une base PostgreSQL. Les valeurs de `.env` doivent correspondre à cette base.
+
+```bash
 poetry install
-poetry shell
-fastapi dev app/main.py
-```
-
-API disponible sur :
-- http://localhost:8000
-- Documentation Swagger : http://localhost:8000/docs
-
-2. **Configurer les variables d'environnement**
-   
-Copiez l'exemple et modifiez les valeurs selon votre configuration PostgreSQL :
-```bash
 cp .env.example .env
-```   
-Exemple de .env :
-```bash
-DATABASE_URL=postgresql://user:password@localhost:5432/emotions_db
+poetry run uvicorn app.main:app --reload
 ```
 
-Éditez .env avec vos paramètres :
+Les tables sont créées au démarrage. Pour ouvrir les notebooks : `poetry install --with notebooks`.
 
-```bash
-# Database
-DATABASE_URL=postgresql://user:password@localhost:5432/emotions_db
+### Variables d'environnement
 
-# API
-API_HOST=0.0.0.0
-API_PORT=8000
-DEBUG=True
-
-# Security
-SECRET_KEY=votre_secret_key_tres_securisee
-ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000
-
-# Model
-MODEL_PATH=notebooks/facial_detection_model.keras
-CASCADE_PATH=tests/haarcascade_frontalface_default.xml
-```
-
-3. **Lancer la base de données**
-   
-Assurez-vous que PostgreSQL est actif et que la base de données existe :
-```bash
-# Créer la base de données
-createdb emotions_db
-
-# Ou avec psql
-psql -U postgres
-CREATE DATABASE emotions_db;
-\q
-
-# Créer les tables
-python -c "from app.database import Base, engine; Base.metadata.create_all(bind=engine)"
-```
-
-
-4. **Lancer l'API**
-
-```bash
-fastapi dev app/main.py
-```
-
-Accédez à :
-- Accédez à l'API : http://localhost:8000
-- Documentation interactive : http://localhost:8000/docs
-
-## Endpoints
-
-| Méthode | Route       | Description |
-|---------|------------|-------------|
-| POST    | `/predict`  | Envoyer une image pour obtenir la prédiction d'émotion |
-| GET     | `/history`  | Récupérer l'historique des prédictions enregistrées |
-| GET     | `/`         | Message de bienvenue |
-
-
-5. **Exécuter les tests avec pytest :**
-
-```bash
-poetry run pytest
-```
-
-Tous les tests sont automatisés via GitHub Actions à chaque push ou pullrequest pour garantir la stabilité du projet.
-
+| Variable | Rôle |
+|----------|------|
+| `USER_DB`, `PASSWORD` | Compte PostgreSQL |
+| `HOST`, `PORT`, `DATABASE` | Adresse et nom de la base |
+| `MAX_UPLOAD_MB` | Taille maximale d'une image, 5 Mo par défaut |
 
 ---
 
-## Documentation API  (Endpoints Disponibles)
+## Endpoints
 
-### GET / - Page d'Accueil
-Retourne un message de bienvenue.
-Réponse :
-```json
-  "message": "Bienvenue sur l'API de Détection d'Émotions Faciales",
+| Méthode | Route | Description |
+|---------|-------|-------------|
+| `POST` | `/predict_emotion` | Envoyer une image, recevoir l'émotion |
+| `GET` | `/history?limit=50` | Dernières prédictions, 200 au maximum |
+| `GET` | `/health` | État de l'API et de la base |
+| `GET` | `/` | Message de bienvenue |
+
+```bash
+curl -F "file=@photo.jpg" http://localhost:8000/predict_emotion
 ```
 
-
-
-
-### POST /predict  - Prédire une Émotion
-**Corps de la requête :**
 ```json
 {
-  "image": "base64_encoded_image_string.(jpeg ou png)"
-}
-```
-
-**Réponse (Succès - 200) :**
-```json
-  {
   "id": 1,
-  "emotion": "happy",
-  "confidence": 0.93,
-  "timestamp": "2025-11-14T10:30:00Z"
-  }
-```
-
-**Réponse (Erreur - Pas de visage) :**
-```json
-{
-  "detail": "Aucun visage détecté."
+  "emotion": "neutral",
+  "confidence": 79.12,
+  "date": "24/12/2026 02:08:38"
 }
 ```
 
-### GET /history - Historique des Prédictions
-Récupère l'historique des prédictions enregistrées.
-
-Réponse :
-```json
-{
-    "id": 2,
-    "emotion": "neutral",
-    "confidence": 99.76,
-    "date": "13/11/2025 16:35:44"
-  },
-  {
-    "id": 1,
-    "emotion": "sad",
-    "confidence": 81.68,
-    "date": "13/11/2025 16:35:44"
-  }
-```
+| Code | Raison |
+|------|--------|
+| 400 | Fichier illisible, ou autre format que JPEG et PNG |
+| 404 | Aucun visage détecté |
+| 413 | Image trop lourde |
 
 ---
 
@@ -293,54 +185,37 @@ Réponse :
 
 ### **Temps de réponse**
 
-| Étape               | Temps moyen | P95  | P99  |
-|--------------------|-------------|------|------|
-| Détection OpenCV   | 45 ms       | 67 ms | 89 ms |
-| Prédiction CNN     | 142 ms      | 178 ms | 215 ms |
-| Temps total API    | ~200 ms     | 280 ms | 350 ms |
+| Étape | Médiane | P95 |
+|-------|---------|-----|
+| Détection du visage | 3,8 ms | 4,0 ms |
+| Prédiction du CNN | 13,8 ms | 14,8 ms |
+| Requête complète, avec PostgreSQL | 24,9 ms | 27,6 ms |
 
----
-
-### **Throughput**
-
-- **CPU** : ~50 req/s  
-- **GPU** : ~200 req/s  
-- **Images/minute** : jusqu'à **12 000** (GPU)
-
+Mesuré le 24 décembre 2026 sur 60 requêtes successives, avec une image JPEG de 640 × 480 et sur processeur seul (4 cœurs, 2,3 GHz), sans le réseau. Appeler le CNN directement au lieu de `model.predict()` a divisé son temps par trois (de 41,7 à 13,8 ms).
 
 ---
 
 ## Tests
 
-Exécuter les Tests
 ```bash
-poetry run pytest
-```
-Coverage Actuel
-```
-tests/test_main.py::test_model_load PASSED                               [ 50%]
-tests/test_main.py::test_history_format PASSED                         [100%]
-
-================================ tests coverage ================================
-_______________ coverage: platform linux, python 3.11.14-final-0 _______________
-
-Name                 Stmts   Miss  Cover
-----------------------------------------
-app/__init__.py          0      0   100%
-app/core/config.py      13      0   100%
-app/database.py         10      0   100%
-app/main.py             42     24    43%
-app/models.py            9      0   100%
-app/predict.py          27     19    30%
-app/schemas.py           7      7     0%
-----------------------------------------
-TOTAL                  108     50    54%
-============================== 2 passed in 17.53s ==============================
+poetry run pytest --cov=app
+poetry run ruff check app tests
 ```
 
-### Résultats actuels
-
--  2 tests réussis  
--  Couverture totale : **54%**
+11 tests couvrent 93 % du code de l'API, avec le vrai modèle et une base SQLite. La détection du visage est simulée dans ces tests, pour ne stocker aucune photo de personne dans le dépôt. La CI lance aussi l'image Docker avec PostgreSQL.
 
 ---
+
+## Limites et usage responsable
+
+- Le modèle se trompe environ une fois sur trois. Il ne doit servir à aucune décision concernant une personne.
+- Une expression du visage n'est pas une émotion ressentie : le modèle classe une apparence.
+- Les scores par âge, genre ou couleur de peau n'ont pas été mesurés.
+- L'API n'a pas d'authentification : `/history` est lisible par toute personne qui y accède. À protéger avant une mise en ligne.
+- L'image n'est jamais enregistrée. Seuls l'émotion, la confiance et la date le sont.
+
+---
+
+## Licence
+
+[MIT](LICENSE). Auteure : Manal Farouqi.
