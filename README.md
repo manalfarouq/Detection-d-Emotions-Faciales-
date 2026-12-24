@@ -59,7 +59,7 @@ Ce projet permet d'analyser les émotions des utilisateurs à partir d'images fa
 - ✅ Prédiction des émotions avec un **modèle CNN Keras**  
 - ✅ Endpoints FastAPI pour **prédiction et historique**  
 - ✅ Tests unitaires simples et automatisés via **GitHub Actions**  
-- ✅ Haute précision : ~93% sur le jeu de validation
+- ✅ **65,4 %** de bonnes réponses sur des images jamais vues ([détail](#métriques-globales))
 
 ---
 
@@ -279,12 +279,15 @@ Réponse :
 
 ### **Métriques globales**
 
-| Métrique            | Valeur |
-|---------------------|--------|
-| Accuracy            | 93.2%  |
-| Precision (macro)   | 91.7%  |
-| Recall (macro)      | 90.8%  |
-| F1-score (macro)    | 91.2%  |
+| Métrique                                      | Valeur     |
+|-----------------------------------------------|------------|
+| Accuracy sur 2 535 images jamais vues         | **65,4 %** |
+
+**Pourquoi pas 93,2 % ?** C'est le score affiché par le notebook d'entraînement, et celui que ce README donnait avant. Une relecture a montré que 82 % des images de validation étaient aussi dans l'entraînement : deux copies du même jeu de données avaient été réunies. La précision, le rappel et le F1-score publiés avec ce score ont été retirés pour la même raison.
+
+**Limite :** il n'y a pas de jeu de test séparé, et ces 2 535 images ont servi à choisir le modèle. Le score de 65,4 % reste donc un peu optimiste.
+
+**Prochaine étape :** retirer les doublons, puis réentraîner avec un vrai jeu de test.
 
 ---
 
