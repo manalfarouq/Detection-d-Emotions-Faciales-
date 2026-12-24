@@ -4,7 +4,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [S
 
 ## Non publié
 
+### Modifié
+- README plus court : schéma animé, graphique des résultats, sans emojis. Le détail est dans `docs/utilisation.md`.
+- Schémas d'architecture : textes plus grands, modèles indiqués comme composants de l'API.
+- Le projet parle d'expressions du visage, et non d'émotions ressenties.
+
 ### Ajouté
+- Fiche du modèle et fiche des données.
+- Modèles d'issue et de pull request, mise à jour mensuelle des actions GitHub.
 - Schémas d'architecture (D2), guide de contribution et politique de sécurité.
 
 ## [1.0.0] (2026-12-24)
