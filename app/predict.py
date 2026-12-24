@@ -1,44 +1,69 @@
-import tensorflow as tf
-import numpy as np
+"""Détection du visage (Haar Cascade), puis classification de l'émotion (CNN)."""
+from dataclasses import dataclass
+from functools import lru_cache
+
 import cv2
+import numpy as np
 
-# Charger le modèle CNN
-model = tf.keras.models.load_model("notebooks/facial_detection_model.keras") 
+from app.core.config import settings
 
-# Liste des classes d'émotions
-EMOTIONS = ['angry', 'disgust', 'fear', 'happy', 'neutral', 'sad', 'surprise']
+# Ordre des dossiers d'entraînement : ne pas modifier sans réentraîner le modèle
+EMOTIONS = ["angry", "disgust", "fear", "happy", "neutral", "sad", "surprise"]
 
-# Charger le détecteur de visages
-face_cascade = cv2.CascadeClassifier("tests/haarcascade_frontalface_default.xml")
 
-def detect_faces(gray_img):
-    return face_cascade.detectMultiScale(gray_img, scaleFactor=1.1, minNeighbors=10, minSize=(30, 30))
+class ImageIllisible(ValueError):
+    """Le fichier reçu n'est pas une image."""
 
-def predict_emotion(image_path):
-    # Lire l'image depuis le chemin
-    img = cv2.imread(image_path)
-    if img is None:
-        return None, None
 
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+class AucunVisage(ValueError):
+    """Aucun visage détecté dans l'image."""
+
+
+@dataclass(frozen=True)
+class Resultat:
+    emotion: str
+    confidence: float  # en pourcentage
+
+
+@lru_cache
+def get_model():
+    # Importé ici : TensorFlow met plusieurs secondes à charger
+    import tensorflow as tf
+
+    return tf.keras.models.load_model(settings.MODEL_PATH)
+
+
+@lru_cache
+def get_cascade() -> cv2.CascadeClassifier:
+    cascade = cv2.CascadeClassifier(str(settings.CASCADE_PATH))
+    if cascade.empty():
+        raise RuntimeError(f"Détecteur de visages introuvable : {settings.CASCADE_PATH}")
+    return cascade
+
+
+def detect_faces(gray_img: np.ndarray):
+    return get_cascade().detectMultiScale(
+        gray_img, scaleFactor=1.1, minNeighbors=10, minSize=(30, 30)
+    )
+
+
+def predict_emotion(contenu: bytes) -> Resultat:
+    """Prédit l'émotion du plus grand visage de l'image."""
+    if not contenu:
+        raise ImageIllisible("Fichier vide.")
+    gray = cv2.imdecode(np.frombuffer(contenu, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if gray is None:
+        raise ImageIllisible("Impossible de lire l'image.")
+
     faces = detect_faces(gray)
-    
     if len(faces) == 0:
-        return None, None
+        raise AucunVisage("Aucun visage détecté.")
 
-    # Prendre le premier visage détecté
-    (x, y, w, h) = faces[0]
-    face_img = img[y:y+h, x:x+w]
+    # L'ordre d'OpenCV est arbitraire : le plus grand visage est le sujet probable
+    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+    visage = cv2.resize(gray[y : y + h, x : x + w], (48, 48)).astype("float32") / 255.0
 
-    # Redimensionner et préparer pour le modèle
-    face_img = cv2.resize(face_img, (48, 48))
-    face_img = cv2.cvtColor(face_img, cv2.COLOR_BGR2GRAY)
-    face_img = face_img / 255.0
-    face_img = np.expand_dims(face_img, axis=(0, -1))  # (1, 48, 48, 1)
-
-    preds = model.predict(face_img, verbose=0)[0]
-    class_idx = np.argmax(preds)
-    confidence = round(float(preds[class_idx]) * 100, 2)
-    emotion_label = EMOTIONS[class_idx]
-
-    return confidence, emotion_label
+    # Appel direct : plus rapide que model.predict() pour une seule image
+    scores = np.asarray(get_model()(visage[np.newaxis, ..., np.newaxis], training=False))[0]
+    classe = int(np.argmax(scores))
+    return Resultat(EMOTIONS[classe], round(float(scores[classe]) * 100, 2))
