@@ -54,14 +54,12 @@ Ce projet permet d'analyser les émotions des utilisateurs à partir d'images fa
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    C[Client] -->|image JPEG ou PNG| A[API FastAPI]
-    A --> H[Haar Cascade<br/>plus grand visage]
-    H -->|visage gris 48 × 48| M[CNN Keras<br/>7 émotions]
-    M -->|émotion et confiance| A
-    A <--> P[(PostgreSQL)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/container-dark.svg">
+  <img src="docs/architecture/container-light.svg" alt="Le client envoie une image à l'API FastAPI. Haar Cascade trouve le plus grand visage, le CNN Keras reconnaît l'émotion, et la prédiction est enregistrée dans PostgreSQL, jamais l'image.">
+</picture>
+
+[Toutes les vues](docs/architecture/README.md) : conteneurs, entraînement et prédiction.
 
 ```text
 Detection-d-Emotions-Faciales/
@@ -215,6 +213,10 @@ poetry run ruff check app tests
 - L'image n'est jamais enregistrée. Seuls l'émotion, la confiance et la date le sont.
 
 ---
+
+## Contribuer
+
+Pour contribuer, voir [CONTRIBUTING.md](CONTRIBUTING.md). Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md).
 
 ## Licence
 

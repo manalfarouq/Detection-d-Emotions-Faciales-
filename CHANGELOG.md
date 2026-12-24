@@ -2,6 +2,11 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [SemVer](https://semver.org/lang/fr/).
 
+## Non publié
+
+### Ajouté
+- Schémas d'architecture (D2), guide de contribution et politique de sécurité.
+
 ## [1.0.0] (2026-12-24)
 
 ### Ajouté

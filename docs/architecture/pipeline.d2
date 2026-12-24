@@ -1,0 +1,51 @@
+# L'entraînement et la prédiction sont séparés
+t: "Entraînement, hors ligne : écrit le modèle .keras" {
+  class: zone
+  d: "Images FER\n[Kaggle]\nun dossier par émotion" {
+    class: [bloc; donnees]
+    icon: ./icons/images.svg
+  }
+  n: "Préparation\n[TensorFlow]\n48 × 48, gris, 0 à 1" {
+    class: [bloc; service]
+    icon: ./icons/list-checks.svg
+  }
+  f: "Entraînement\n[CNN, 4 convolutions]\narrêt anticipé" {
+    class: [bloc; llm]
+    icon: ./icons/tensorflow.svg
+  }
+  e: "Mesure\n65,4 % de réussite\nvisages jamais vus" {
+    class: [bloc; service]
+    icon: ./icons/chart-column.svg
+  }
+}
+i: "POST /predict_emotion : lit le modèle .keras" {
+  class: zone
+  im: "Image reçue\n[OpenCV]\ndécodée en gris" {
+    class: [bloc; donnees]
+    icon: ./icons/image.svg
+  }
+  h: "Visage\n[Haar Cascade]\nle plus grand" {
+    class: [bloc; llm]
+    icon: ./icons/opencv.svg
+  }
+  p: "Préparation\n[OpenCV]\n48 × 48, gris, 0 à 1" {
+    class: [bloc; service]
+    icon: ./icons/list-checks.svg
+  }
+  c: "Émotion\n[CNN]\net confiance" {
+    class: [bloc; llm]
+    icon: ./icons/tensorflow.svg
+  }
+  s: "Enregistrement\n[PostgreSQL]\némotion, confiance, date" {
+    class: [bloc; donnees]
+    icon: ./icons/postgresql.svg
+  }
+}
+
+t.d -> t.n: "images" {class: lien}
+t.n -> t.f: "lots de 128" {class: lien}
+t.f -> t.e: "meilleur modèle" {class: lien}
+i.im -> i.h: "niveaux de gris" {class: lien}
+i.h -> i.p: "découpe" {class: lien}
+i.p -> i.c: "tenseur" {class: lien}
+i.c -> i.s: "SQL" {class: lien}

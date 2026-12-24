@@ -1,0 +1,29 @@
+# C4, niveau 2 : les conteneurs et leurs échanges
+u: "Client\n[Personne ou application]\nenvoie une image" {
+  class: [bloc; service]
+  icon: ./icons/user.svg
+}
+systeme: "API de détection d'émotions  [Système]" {
+  class: zone
+  api: "API\n[Python, FastAPI]  :8000\nimages de 5 Mo au plus" {
+    class: [bloc; service]
+    icon: ./icons/fastapi.svg
+  }
+  h: "Détecteur de visages\n[OpenCV, Haar Cascade]\nle plus grand visage" {
+    class: [bloc; llm]
+    icon: ./icons/opencv.svg
+  }
+  c: "Classifieur\n[TensorFlow, Keras]\n7 émotions" {
+    class: [bloc; llm]
+    icon: ./icons/tensorflow.svg
+  }
+  db: "Base de données\n[PostgreSQL 16]\njamais les images" {
+    class: [bloc; donnees]
+    icon: ./icons/postgresql.svg
+  }
+}
+
+u -> systeme.api: "JPEG ou PNG / HTTP" {class: lien}
+systeme.api -> systeme.h: "en mémoire" {class: lien}
+systeme.api -> systeme.c: "en mémoire" {class: lien}
+systeme.api -> systeme.db: "SQL" {class: lien}
