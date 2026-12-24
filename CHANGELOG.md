@@ -2,7 +2,7 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : [SemVer](https://semver.org/lang/fr/).
 
-## [1.0.0] - non publiée
+## [1.0.0] (2026-12-24)
 
 ### Ajouté
 - Route `/health`, journal des requêtes avec leur durée, image Docker et `docker-compose.yml`.
